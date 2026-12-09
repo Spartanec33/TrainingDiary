@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дневник тренировок</title>
+<style>
+:root { color-scheme: light; --bg:#f4f6f9; --ink:#192537; --muted:#607084; --line:#dce3eb; --accent:#2456a6; --red:#b32837; }
+* { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,sans-serif; }
+header { background:#18273e; color:white; padding:24px 20px; } header .inner, main { max-width:1100px; margin:auto; } h1 { margin:0; font-size:29px; } header p { margin:3px 0 0; color:#c8d6e8; } header a { color:#d5e5ff; } main { padding:24px 16px 48px; } h2 { font-size:20px; margin:0 0 15px; } h3 { margin:0; font-size:19px; } p { margin:8px 0; } .panel { background:white; border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:18px; } .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; } label { display:grid; gap:5px; font-size:13px; font-weight:600; } input { min-width:0; width:100%; padding:10px; font:inherit; border:1px solid #bec9d7; border-radius:7px; color:var(--ink); background:white; } input:focus, button:focus-visible { outline:2px solid #638bd4; outline-offset:2px; } button { font:inherit; font-weight:600; padding:9px 13px; border:1px solid var(--line); border-radius:7px; background:white; color:var(--ink); cursor:pointer; } button:hover { background:#edf2f8; } button:disabled { opacity:.55; cursor:wait; } .primary { background:var(--accent); color:white; border-color:var(--accent); } .primary:hover { background:#19468e; } .danger { color:var(--red); } .actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; } .spread { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; } .muted { color:var(--muted); font-size:13px; } .stat { border-radius:9px; background:#edf3fb; padding:14px; } .stat strong { display:block; font-size:30px; line-height:1.2; margin-top:4px; } .exercise-row { display:grid; grid-template-columns:minmax(130px,2fr) minmax(75px,1fr) minmax(75px,1fr) auto; gap:8px; align-items:end; margin:10px 0; } .workout { border:1px solid var(--line); border-radius:9px; padding:15px; margin:12px 0; } .exercise { padding:9px 0; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:7px; } .exercise .actions { margin:0; } .exercise button { font-size:13px; padding:5px 9px; } .status { padding:12px; border:1px solid #b8d7c6; background:#e9f6ee; border-radius:8px; margin-bottom:14px; white-space:pre-line; } .status.error { border-color:#efb8b8; color:#941d2b; background:#fff0f0; } [hidden] { display:none !important; } dialog { max-width:480px; width:calc(100% - 24px); border:1px solid var(--line); border-radius:12px; padding:20px; color:var(--ink); } dialog::backdrop { background:#15223888; } .empty { color:var(--muted); padding:14px 0; } @media(max-width:560px) { .exercise-row { grid-template-columns:1fr 1fr; } .exercise-row label:first-child { grid-column:1/-1; } .exercise-row button { grid-column:1/-1; } .panel { padding:14px; } h1 { font-size:24px; } }
+</style>
+</head>
+<body>
+<header><div class="inner"><h1>Дневник тренировок</h1><p>Личные записи, упражнения и статистика занятий</p><p><a href="/docs" target="_blank" rel="noopener">API тренировок</a> · <a id="reportsDocs" target="_blank" rel="noopener">API отчётов</a></p></div></header>
+<main>
+<div id="status" class="status" role="status" aria-live="polite" hidden></div>
+<section class="panel" id="editor">
+<h2 id="formTitle">Новая тренировка</h2>
+<form id="workoutForm">
+<div class="grid"><label>Дата<input id="date" type="date" required></label><label>Название<input id="name" placeholder="Например, грудь и трицепс" maxlength="120" required></label><label>Продолжительность, мин<input id="duration" type="number" min="1" step="1" required placeholder="90"></label></div>
+<div class="spread" style="margin-top:16px"><strong>Упражнения</strong><button type="button" id="addRow">+ Добавить строку</button></div>
+<div id="exerciseRows"></div>
+<div class="actions"><button class="primary" id="saveWorkout" type="submit">Сохранить тренировку</button><button type="button" id="cancelEdit" hidden>Отменить редактирование</button></div>
+</form>
+</section>
+<section class="panel">
+<h2>Поиск и статистика</h2>
+<form id="filterForm"><div class="grid"><label>Дата начала<input id="startDate" type="date"></label><label>Дата окончания<input id="endDate" type="date"></label><label>Название упражнения<input id="search" maxlength="120" placeholder="Например, жим"></label></div><div class="actions"><button class="primary" type="submit">Применить фильтры</button><button id="resetFilters" type="button">Сбросить</button></div></form>
+<div class="grid" aria-live="polite"><div class="stat">Количество тренировок<strong id="count">—</strong></div><div class="stat">Суммарная продолжительность<strong id="total">—</strong></div></div><p class="muted" id="reportError" role="alert"></p>
+</section>
+<section class="panel"><div class="spread"><h2>История тренировок</h2></div><div id="workouts" aria-live="polite"></div></section>
+</main>
+<dialog id="exerciseDialog"><h2 id="exerciseTitle">Упражнение</h2><form id="exerciseForm"><label>Название<input id="exerciseName" maxlength="120" required></label><div class="grid" style="margin-top:10px"><label>Подходы<input id="exerciseSets" type="number" min="1" step="1" required></label><label>Повторения<input id="exerciseReps" type="number" min="1" step="1" required></label></div><p id="exerciseError" role="alert" style="color:var(--red)"></p><div class="actions"><button type="submit" class="primary">Сохранить</button><button type="button" id="closeDialog">Отмена</button></div></form></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const reportsURL = new URL(location.origin); reportsURL.port = '18081';
+$('reportsDocs').href = new URL('/docs', reportsURL).href;
+let editingId = null, exerciseTarget = null, listVersion = 0, saveBusy = false, exerciseBusy = false;
+let activeFilters = {start_date:'',end_date:'',exercise:''};
+function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function notify(message, error=false) { const el=$('status'); el.textContent=message; el.className='status'+(error?' error':''); el.hidden=false; }
+function button(text, fn, className='') { const b=document.createElement('button'); b.type='button'; b.textContent=text; b.className=className; b.addEventListener('click',fn); return b; }
+function node(tag,text='',className='') { const e=document.createElement(tag); e.textContent=text; e.className=className; return e; }
+async function api(url, method='GET', data) {
+  let response;
+  try { response=await fetch(url,{method, ...(data===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})}); }
+  catch { throw new Error('Не удалось подключиться к сервису. Проверьте Docker Compose.'); }
+  if(response.status===204) return null;
+  let body; try { body=await response.json(); } catch { throw new Error(`Некорректный ответ сервера (HTTP ${response.status})`); }
+  if(!response.ok) { const details=Array.isArray(body.errors)?body.errors.map(e=>`${e.field}: ${e.message}`).join('\n'):''; throw new Error((typeof body.detail==='string'?body.detail:`Ошибка HTTP ${response.status}`)+(details?'\n'+details:'')); }
+  return body;
+}
+function addRow(exercise={name:'',sets:3,reps:10}) {
+  const row=node('div','','exercise-row');
+  for(const [caption,key,type] of [['Название','name','text'],['Подходы','sets','number'],['Повторения','reps','number']]) {
+    const label=node('label',caption); const input=document.createElement('input'); input.type=type; input.dataset.field=key; input.value=exercise[key]; input.required=true;
+    if(type==='number') {input.min='1';input.step='1';} else {input.maxLength=120;input.placeholder='Жим лёжа';}
+    label.append(input);row.append(label);
+  }
+  row.append(button('Убрать',()=>row.remove(),'danger')); $('exerciseRows').append(row);
+}
+function readRows() { return [...$('exerciseRows').children].map(r=>({name:r.querySelector('[data-field="name"]').value.trim(),sets:Number(r.querySelector('[data-field="sets"]').value),reps:Number(r.querySelector('[data-field="reps"]').value)})); }
+function resetEditor() { editingId=null; $('workoutForm').reset(); $('date').value=today(); $('exerciseRows').replaceChildren(); $('formTitle').textContent='Новая тренировка'; $('saveWorkout').textContent='Сохранить тренировку'; $('cancelEdit').hidden=true; }
+async function editWorkout(id) {
+  try { const w=await api('/workouts/'+id); editingId=w.id; $('formTitle').textContent='Редактирование тренировки'; $('saveWorkout').textContent='Сохранить изменения'; $('cancelEdit').hidden=false; $('date').value=w.date; $('name').value=w.name; $('duration').value=w.duration; $('exerciseRows').replaceChildren(); w.exercises.forEach(addRow); $('editor').scrollIntoView({behavior:'smooth'}); }
+  catch(e) { notify(e.message,true); }
+}
+$('addRow').onclick=()=>addRow(); $('cancelEdit').onclick=resetEditor;
+$('workoutForm').onsubmit=async e=>{
+  e.preventDefault(); if(saveBusy)return; saveBusy=true; $('saveWorkout').disabled=true;
+  const id=editingId, data={date:$('date').value,name:$('name').value.trim(),duration:Number($('duration').value),exercises:readRows()};
+  try { await api(id?'/workouts/'+id:'/workouts',id?'PUT':'POST',data); resetEditor(); notify(id?'Тренировка изменена':'Тренировка сохранена'); await load(); }
+  catch(e) { notify(e.message,true); } finally { saveBusy=false; $('saveWorkout').disabled=false; }
+};
+function formatDate(s) { return s.split('-').reverse().join('.'); }
+function render(workouts) {
+  const root=$('workouts'); root.replaceChildren();
+  if(!workouts.length) { root.append(node('p','Тренировки не найдены. Добавьте запись или измените фильтры.','empty')); return; }
+  for(const w of workouts) {
+    const card=node('article','','workout'), top=node('div','','spread'), heading=node('div'); heading.append(node('h3',w.name),node('p',`${formatDate(w.date)} · ${w.duration} мин`,'muted')); top.append(heading); card.append(top);
+    const controls=node('div','','actions'); controls.append(button('Редактировать',()=>editWorkout(w.id)),button('Удалить',()=>deleteWorkout(w.id),'danger')); top.append(controls);
+    if(!w.exercises.length) card.append(node('p','Упражнений пока нет','muted'));
+    w.exercises.forEach((ex,index)=>{ const line=node('div','','exercise'), text=node('div'); text.append(node('strong',ex.name),node('div',`${ex.sets} подходов × ${ex.reps} повторений`,'muted')); const actions=node('div','','actions');actions.append(button('Изменить',()=>openExercise(w,index)),button('Удалить',()=>deleteExercise(w.id,index),'danger'));line.append(text,actions);card.append(line); });
+    const footer=node('div','','actions'); footer.append(button('+ Упражнение',()=>openExercise(w,null))); card.append(footer);root.append(card);
+  }
+}
+async function deleteWorkout(id) { if(!confirm('Удалить тренировку вместе с упражнениями?')) return; try { await api('/workouts/'+id,'DELETE');if(editingId===id)resetEditor();notify('Тренировка удалена');await load(); }catch(e){notify(e.message,true);} }
+function openExercise(w,index) { if(editingId===w.id){notify('Сначала завершите редактирование этой тренировки.',true);return;} exerciseTarget={id:w.id,index};const ex=index===null?{name:'',sets:3,reps:10}:w.exercises[index]; $('exerciseTitle').textContent=index===null?'Добавить упражнение':'Изменить упражнение';$('exerciseName').value=ex.name;$('exerciseSets').value=ex.sets;$('exerciseReps').value=ex.reps;$('exerciseError').textContent='';$('exerciseDialog').showModal(); }
+$('closeDialog').onclick=()=>{if(!exerciseBusy)$('exerciseDialog').close();};
+$('exerciseForm').onsubmit=async e=>{e.preventDefault();if(exerciseBusy)return;exerciseBusy=true;const {id,index}=exerciseTarget;try{ await api(`/workouts/${id}/exercises`+(index===null?'':'/'+index),index===null?'POST':'PUT',{name:$('exerciseName').value.trim(),sets:Number($('exerciseSets').value),reps:Number($('exerciseReps').value)});$('exerciseDialog').close();notify('Упражнение сохранено');await load();}catch(e){$('exerciseError').textContent=e.message;}finally{exerciseBusy=false;}};
+async function deleteExercise(id,index){if(editingId===id){notify('Сначала завершите редактирование этой тренировки.',true);return;}if(!confirm('Удалить упражнение?'))return;try{await api(`/workouts/${id}/exercises/${index}`,'DELETE');notify('Упражнение удалено');await load();}catch(e){notify(e.message,true);}}
+function params(){const p=new URLSearchParams();for(const [key,val] of Object.entries(activeFilters))if(val)p.set(key,val);return p.toString();}
+async function load(){const version=++listVersion;const query=params(),listUrl='/workouts?'+query,reportUrl=new URL('/reports?'+query,reportsURL);$('workouts').replaceChildren(node('p','Загрузка…','muted'));$('count').textContent='—';$('total').textContent='—';$('reportError').textContent='';await Promise.all([
+  api(listUrl).then(w=>{if(version===listVersion)render(w);}).catch(e=>{if(version===listVersion){$('workouts').replaceChildren(node('p',e.message,'empty'));notify(e.message,true);}}),
+  api(reportUrl).then(r=>{if(version===listVersion){$('count').textContent=r.count;$('total').textContent=r.total_duration+' мин';}}).catch(e=>{if(version===listVersion)$('reportError').textContent='Отчёт недоступен: '+e.message;})
+]);}
+$('filterForm').onsubmit=e=>{e.preventDefault();const start=$('startDate').value,end=$('endDate').value;if(start&&end&&start>end){notify('Дата начала не может быть позже даты окончания',true);return;}activeFilters={start_date:start,end_date:end,exercise:$('search').value.trim()};$('status').hidden=true;load();};
+$('resetFilters').onclick=()=>{$('filterForm').reset();activeFilters={start_date:'',end_date:'',exercise:''};$('status').hidden=true;load();};
+resetEditor(); load();
+</script>
+</body>
+</html>
